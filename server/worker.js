@@ -149,8 +149,9 @@ async function serveStatic(request, ctx) {
   const range = request.headers.get("Range");
   const cache = caches.default, key = new Request(url.origin + path);
   if (!range) { const hit = await cache.match(key); if (hit) return hit; }
-  const r = await fetch(RAW + encodeURI(path), { headers: range ? { Range: range } : {}, cf: { cacheTtl: ext === "html" ? 60 : 3600, cacheEverything: true } });
-  if (r.status !== 200 && r.status !== 206) return new Response("not found", { status: 404 });
+  const rh = { "User-Agent": "simtong-campus-worker" }; if (range) rh.Range = range;
+  const r = await fetch(RAW + encodeURI(path), { headers: rh, cf: { cacheTtl: ext === "html" ? 60 : 3600, cacheEverything: true } });
+  if (r.status !== 200 && r.status !== 206) return new Response("not found (" + r.status + ")", { status: 404 });
   const h = new Headers({ "content-type": type, "accept-ranges": "bytes", "x-content-type-options": "nosniff",
     "cache-control": ext === "html" ? "public, max-age=60" : "public, max-age=3600" });
   for (const k of ["content-length", "content-range"]) { const v = r.headers.get(k); if (v) h.set(k, v); }
