@@ -13530,6 +13530,13 @@ function makeMeadowGeometries(THREE) {
     mrVignette.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:5;opacity:0;transition:opacity 1.2s ease;background:radial-gradient(ellipse at 50% 55%, rgba(40,28,18,0) 42%, rgba(40,28,18,0.55) 100%);';
     document.body.appendChild(mrVignette);
     const MR_YAW = -0.72; // 방 안 고정 카메라가 바라보는 방향 (방향키 위 = 소파 쪽, 아래 = 입구 쪽)
+    function mindRoomKickOut() { // v102: 다른 분이 먼저 들어가 있으면 문 앞으로
+      if (cameraState === 'seated') standUpFromSeat();
+      const tx = -2.2, tz = -23.9;
+      avatarHolder.position.set(tx, getFloorHeight(tx, tz), tz); avatarHolder.rotation.y = Math.PI;
+      walkTarget = null; destRing.visible = false;
+      showToast('지금 다른 분이 마음 비움 방에 있어요. 잠시 뒤에 다시 와 주세요.');
+    }
     function leaveMindRoom() { // 가림 천 밖으로 걸어 나가기
       if (cameraState === 'seated') standUpFromSeat();
       const tx = -2.2, tz = -23.9;
@@ -13545,6 +13552,7 @@ function makeMeadowGeometries(THREE) {
         const tag = document.getElementById('pv-tag'); if (tag) tag.style.opacity = inside ? '0' : '1';
         if (inside) { targetCamYaw = 0; targetCamPitch = 0.16; showToast('마음 비움 방이에요. 여기서는 나 혼자예요. 화면을 끌거나 좌우 방향키로 방 안을 둘러볼 수 있어요. 나갈 때는 \'방에서 나가기\'를 눌러요.'); } /* v97: 소파 쪽을 보며 시작 */
         else targetCamPitch = 0;
+        if (inside) { if (window.__netMindEnter) window.__netMindEnter(); } else if (window.__netMindLeave) window.__netMindLeave(); /* v102: 안내 뒤에 확인 */
       }
       if (inside && audio.zoneMods) { // 바깥 소리를 작게 (방 안에 들어온 느낌)
         audio.zoneMods.breeze *= 0.25; audio.zoneMods.stream *= 0.25; audio.zoneMods.chime *= 0.25; audio.applyMix();
@@ -13747,7 +13755,8 @@ function makeMeadowGeometries(THREE) {
         } }); } }
       { const dM = dist(MR.cx, MR.z1 + 0.6); // v84: 가림 천 앞 0.6m
         if (dM < 1.5 && !mindRoomActive) { keys.push('mindroom'); L.push({ score: dM / 1.5 - 0.3, icon: '', label: '마음 비움 방 들어가기', fn: () => {
-          const tx = MR.cx, tz = MR.z1 - 0.32; /* v97: 입구 안쪽에 서서 방 전체가 보이게 */ walkTarget = new THREE.Vector3(tx, getFloorHeight(tx, tz), tz); destRing.position.set(tx, walkTarget.y + 0.06, tz); destRing.visible = true; } }); } }
+          const go = () => { const tx = MR.cx, tz = MR.z1 - 0.32; /* v97: 입구 안쪽에 서서 방 전체가 보이게 */ walkTarget = new THREE.Vector3(tx, getFloorHeight(tx, tz), tz); destRing.position.set(tx, walkTarget.y + 0.06, tz); destRing.visible = true; };
+          if (window.__netMindTry) window.__netMindTry(go); else go(); /* v102: 한 번에 한 명만 */ } }); } }
       if (dist(1.77, -19.06) < 2.0) { keys.push('tea'); L.push({ score: dist(1.77, -19.06) / 2.0, icon: '', label: '따뜻한 허브차 한 잔', fn: openTeaMoment }); }
       if (!L.length) return { key: 'wee_tent:', actions: [] };
       const near = L.reduce((m, x) => (x.score < m.score ? x : m)); // 여러 물건 사이에 있으면 가장 가까운 것 하나만
@@ -14694,6 +14703,7 @@ function makeMeadowGeometries(THREE) {
       const MAX_DRAW = 30, SEND_MS = 333, KEEP_MS = 30000, MAX_RETRY = 8;
       let ws = null, myId = null, connected = false, started = false, retry = 0;
       let last = null, lastSend = 0, mySeat = null, pending = null;
+      const MR_KEY = 'mindroom'; // v102: 마음 비움 방은 한 번에 한 명 (자리 하나처럼 다룸)
       const peers = new Map();   // id -> 다른 곰
       const taken = new Map();   // 자리 이름 -> id
       const seatKey = (x, z) => 'p' + Math.round(x * 10) + '_' + Math.round(z * 10);
@@ -14757,7 +14767,8 @@ function makeMeadowGeometries(THREE) {
           taken.set(m.k, myId);
           if (pending && pending.k === m.k) { clearTimeout(pending.timer); const p = pending; pending = null; mySeat = m.k; p.onOk(); }
         } else if (m.t === 'seatNo') {
-          if (pending && pending.k === m.k) { clearTimeout(pending.timer); pending = null; }
+          if (pending && pending.k === m.k) { clearTimeout(pending.timer); const p = pending; pending = null; if (p.onNo) return p.onNo(); }
+          else if (m.k === MR_KEY) { if (mySeat === MR_KEY) { mySeat = null; if (mindRoomActive) mindRoomKickOut(); } return; } // 다시 연결됐는데 방이 이미 찬 경우
           showToast('다른 분이 이미 앉아 있어요. 옆자리를 이용해 주세요.');
         }
       }
@@ -14778,13 +14789,13 @@ function makeMeadowGeometries(THREE) {
       document.getElementById('btn-enter-world')?.addEventListener('click', start);
 
       // 자리 요청: 서버가 1.5초 안에 답이 없으면 그냥 앉음
-      function requestSeat(k, onOk) {
+      function requestSeat(k, onOk, onNo) {
         if (pending) clearTimeout(pending.timer);
-        pending = { k, onOk, timer: setTimeout(() => { const p = pending; pending = null; if (p) { mySeat = p.k; p.onOk(); } }, 1500) };
+        pending = { k, onOk, onNo, timer: setTimeout(() => { const p = pending; pending = null; if (p) { mySeat = p.k; p.onOk(); } }, 1500) };
         send({ t: 'seat', k });
       }
       window.__netSit = (seat) => {
-        if (!connected) return sitDownAtLocal(seat);
+        if (!connected || mindRoomActive) return sitDownAtLocal(seat); // v102: 마음 비움 방 안은 나 혼자라 묻지 않음
         const k = seatKey(seat.pos.x, seat.pos.z), owner = taken.get(k);
         if (owner && owner !== myId) { showToast('다른 분이 이미 앉아 있어요. 옆자리를 이용해 주세요.'); return; }
         requestSeat(k, () => sitDownAtLocal(seat));
@@ -14799,8 +14810,27 @@ function makeMeadowGeometries(THREE) {
         requestSeat(seatKey(mt[0], mt[1]), () => lieDownOnMatLocal(mt));
       };
       window.__netUnseat = () => {
-        if (pending) { clearTimeout(pending.timer); pending = null; }
-        if (mySeat) { taken.delete(mySeat); send({ t: 'unseat' }); mySeat = null; }
+        if (pending && pending.k !== MR_KEY) { clearTimeout(pending.timer); pending = null; }
+        if (mySeat && mySeat !== MR_KEY) { taken.delete(mySeat); send({ t: 'unseat' }); mySeat = null; }
+      };
+
+      // v102: 마음 비움 방 — 들어가기 전에 묻기, 걸어 들어와도 묻기, 나가면 비우기
+      const mrBusy = () => showToast('지금 다른 분이 마음 비움 방에 있어요. 잠시 뒤에 다시 와 주세요.');
+      window.__netMindTry = (go) => {
+        if (!connected || mySeat === MR_KEY) return go();
+        const o = taken.get(MR_KEY);
+        if (o && o !== myId) return mrBusy();
+        requestSeat(MR_KEY, go, mrBusy);
+      };
+      window.__netMindEnter = () => {
+        if (!connected || mySeat === MR_KEY || (pending && pending.k === MR_KEY)) return;
+        const o = taken.get(MR_KEY);
+        if (o && o !== myId) return mindRoomKickOut();
+        requestSeat(MR_KEY, () => {}, mindRoomKickOut);
+      };
+      window.__netMindLeave = () => {
+        if (pending && pending.k === MR_KEY) { clearTimeout(pending.timer); pending = null; }
+        if (mySeat === MR_KEY) { taken.delete(MR_KEY); send({ t: 'unseat' }); mySeat = null; }
       };
 
       // 매 프레임: 보내기 + 다른 곰 움직이기
