@@ -132,8 +132,35 @@ export class Room extends DurableObject {
 
 const TEST_PAGE = "<!doctype html><html lang=\"ko\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>방 서버 확인</title>\n<style>body{font:16px/1.6 system-ui,sans-serif;margin:20px;background:#f6f4ef;color:#223}h1{font-size:20px}li{margin:4px 0}.p{color:#1a7f37}.f{color:#c62828;font-weight:700}#sum{font-size:18px;font-weight:700;margin-top:14px}</style></head>\n<body><h1>심통 방 서버 확인</h1><p>자동으로 시험합니다. 10초 정도 기다려 주세요.</p><ul id=\"out\"></ul><div id=\"sum\"></div>\n<script>\n(async () => {\n  const out = document.getElementById(\"out\"); let bad = 0;\n  const ok = (c, m) => { const li = document.createElement(\"li\"); li.className = c ? \"p\" : \"f\"; li.textContent = (c ? \"통과  \" : \"실패  \") + m; out.appendChild(li); if (!c) bad++; };\n  const U = (location.protocol === \"https:\" ? \"wss://\" : \"ws://\") + location.host + \"/ws\";\n  const sleep = ms => new Promise(r => setTimeout(r, ms));\n  const open = () => new Promise((res, rej) => { const t0 = performance.now(); const ws = new WebSocket(U); const c = { ws, got: [] };\n    ws.onmessage = e => { const m = JSON.parse(e.data); c.got.push(m); if (m.t === \"hi\") { c.id = m.id; c.room = m.room; c.ms = Math.round(performance.now() - t0); res(c); } };\n    ws.onerror = () => rej(new Error(\"연결 실패\")); setTimeout(() => rej(new Error(\"시간 초과\")), 8000); });\n  try {\n    const A = await open(); ok(true, \"접속 1 연결 (\" + A.ms + \"ms, \" + A.room + \"번 방)\");\n    const B = await open(); ok(true, \"접속 2 연결 (\" + B.ms + \"ms)\");\n    const t1 = performance.now();\n    A.ws.send(JSON.stringify({ t: \"s\", x: 3.21, z: -10, y: 0.5, p: \"w\" }));\n    let s = null; for (let i = 0; i < 40 && !s; i++) { await sleep(50); s = B.got.find(m => m.t === \"s\" && m.i === A.id); }\n    ok(!!s && s.x === 3.21, \"위치 전달\" + (s ? \" (\" + Math.round(performance.now() - t1) + \"ms)\" : \"\"));\n    A.ws.send(JSON.stringify({ t: \"seat\", k: \"test-seat\" })); await sleep(400);\n    B.ws.send(JSON.stringify({ t: \"seat\", k: \"test-seat\" })); await sleep(600);\n    ok(A.got.some(m => m.t === \"seatOk\"), \"먼저 앉은 사람 자리 얻음\");\n    ok(B.got.some(m => m.t === \"seatNo\"), \"같은 자리는 두 번째 사람 거절\");\n    A.ws.close(); await sleep(700);\n    ok(B.got.some(m => m.t === \"seatFree\" && m.k === \"test-seat\"), \"나가면 자리 비워짐\");\n    ok(B.got.some(m => m.t === \"bye\" && m.i === A.id), \"나간 사람 알림\");\n    B.ws.close();\n  } catch (e) { ok(false, String(e.message || e)); }\n  document.getElementById(\"sum\").textContent = bad ? \"실패한 항목이 있습니다. 화면을 캡처해 보내 주세요.\" : \"모두 통과했습니다.\";\n})();\n</script></body></html>";
 
+// 화면 파일: GitHub 저장소(dullman99/simtong-campus)의 파일을 이 주소에서 그대로 보여 줌
+const RAW = "https://raw.githubusercontent.com/dullman99/simtong-campus/main";
+const TYPES = { html: "text/html; charset=utf-8", js: "text/javascript; charset=utf-8", css: "text/css; charset=utf-8", json: "application/json",
+  jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", webp: "image/webp", svg: "image/svg+xml", mp3: "audio/mpeg", mp4: "video/mp4", ico: "image/x-icon" };
+async function serveStatic(request, ctx) {
+  if (request.method !== "GET" && request.method !== "HEAD") return new Response("method not allowed", { status: 405 });
+  const url = new URL(request.url);
+  let path;
+  try { path = decodeURIComponent(url.pathname); } catch (e) { return new Response("bad path", { status: 400 }); }
+  if (path.endsWith("/")) path += "index.html";
+  if (path.includes("..") || path.startsWith("/server/") || path.includes("/.")) return new Response("not found", { status: 404 });
+  const ext = (path.split(".").pop() || "").toLowerCase();
+  const type = TYPES[ext];
+  if (!type) return new Response("not found", { status: 404 });
+  const range = request.headers.get("Range");
+  const cache = caches.default, key = new Request(url.origin + path);
+  if (!range) { const hit = await cache.match(key); if (hit) return hit; }
+  const r = await fetch(RAW + encodeURI(path), { headers: range ? { Range: range } : {}, cf: { cacheTtl: ext === "html" ? 60 : 3600, cacheEverything: true } });
+  if (r.status !== 200 && r.status !== 206) return new Response("not found", { status: 404 });
+  const h = new Headers({ "content-type": type, "accept-ranges": "bytes", "x-content-type-options": "nosniff",
+    "cache-control": ext === "html" ? "public, max-age=60" : "public, max-age=3600" });
+  for (const k of ["content-length", "content-range"]) { const v = r.headers.get(k); if (v) h.set(k, v); }
+  const res = new Response(request.method === "HEAD" ? null : r.body, { status: r.status, headers: h });
+  if (!range && r.status === 200 && request.method === "GET") ctx.waitUntil(cache.put(key, res.clone()));
+  return res;
+}
+
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const url = new URL(request.url);
     if (url.pathname === "/ws") {
       if (request.headers.get("Upgrade") !== "websocket" || request.method !== "GET") {
@@ -154,6 +181,6 @@ export default {
     }
     if (url.pathname === "/health") return new Response("ok");
     if (url.pathname === "/test") return new Response(TEST_PAGE, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
-    return env.ASSETS ? env.ASSETS.fetch(request) : new Response("simtong room server", { status: 200 });
+    return serveStatic(request, ctx);
   },
 };
