@@ -13536,7 +13536,7 @@ function makeMeadowGeometries(THREE) {
       const tx = -2.2, tz = -23.9;
       avatarHolder.position.set(tx, getFloorHeight(tx, tz), tz); avatarHolder.rotation.y = Math.PI;
       walkTarget = null; destRing.visible = false;
-      showToast('지금 다른 분이 마음 비움 방에 있어요. 잠시 뒤에 다시 와 주세요.');
+      showToast('다른 분이 마음 비움 방에 있어요. 잠시 뒤에 다시 와 주세요.');
     }
     function leaveMindRoom() { // 가림 천 밖으로 걸어 나가기
       if (cameraState === 'seated') standUpFromSeat();
@@ -14868,7 +14868,7 @@ function makeMeadowGeometries(THREE) {
       };
 
       // v102: 마음 비움 방 — 들어가기 전에 묻기, 걸어 들어와도 묻기, 나가면 비우기
-      const mrBusy = () => showToast('지금 다른 분이 마음 비움 방에 있어요. 잠시 뒤에 다시 와 주세요.');
+      const mrBusy = () => showToast('다른 분이 마음 비움 방에 있어요. 잠시 뒤에 다시 와 주세요.');
       window.__netMindTry = (go) => {
         if (!connected || mySeat === MR_KEY) return go();
         const o = taken.get(MR_KEY);
