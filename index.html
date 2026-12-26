@@ -12599,6 +12599,7 @@ function makeMeadowGeometries(THREE) {
       pointer.x = (e.clientX / window.innerWidth) * 2 - 1;
       pointer.y = -(e.clientY / window.innerHeight) * 2 + 1;
       raycaster.setFromCamera(pointer, camera);
+      if (window.__netPeerClick && window.__netPeerClick(raycaster)) return; // v103: 다른 곰 누르면 '내 화면에서 숨기기'
       if (newsClick(raycaster)) return; // 12/11 소식마당 포스터
       if (photoWallClick(raycaster)) return; // 12/8 포토월 사진·점
       if (promoScreenClick(raycaster)) return; // 12/8 홍보 영상 소리
@@ -12961,7 +12962,7 @@ function makeMeadowGeometries(THREE) {
         <div class="space-y-4">
           <div class="rounded-2xl bg-emerald-50/85 border border-emerald-200/70 p-4 text-xs sm:text-[13px] text-stone-700 leading-relaxed space-y-2.5">
             <p>마음이 많이 힘들었나 봐요. 혼자 견디지 않아도 괜찮아요.</p>
-            <p><b>우리 학교 위클래스 061-320-7561 (09시~15시)</b>로 연락할 수 있어요.</p>
+            <p><b>우리 학교 위클래스 061-320-7561 (평일 09시~15시)</b>로 연락할 수 있어요.</p>
             <p>그 밖의 시간이나 언제든 <b>자살예방상담전화 109(24시간)</b>, <b>청소년상담 1388(24시간)</b>이 이야기를 들어 줘요.</p>
           </div>
           <button id="crisis-close-btn" class="w-full py-2.5 rounded-xl bg-stone-200 hover:bg-stone-300 text-stone-700 text-xs font-bold transition">닫기</button>
@@ -13566,7 +13567,7 @@ function makeMeadowGeometries(THREE) {
           </div>
           <textarea id="mr-input" rows="5" maxlength="400" placeholder="누구에게도 하지 못한 말, 속상했던 일, 그냥 하고 싶은 말..." class="w-full rounded-2xl border border-stone-200 bg-white px-3 py-2.5 text-[13px] text-stone-800 leading-relaxed focus:outline-none focus:ring-2 focus:ring-emerald-600/40"></textarea>
           <button type="button" id="mr-release" class="w-full py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold transition">흘려보내기</button>
-          <p class="text-[11px] text-stone-500 leading-relaxed">많이 힘들 땐 혼자 견디지 않아도 돼요. 우리 학교 위클래스 061-320-7561(09시~15시), 자살예방상담전화 109(24시간), 청소년상담 1388(24시간)에 언제든 이야기할 수 있어요.</p>
+          <p class="text-[11px] text-stone-500 leading-relaxed">많이 힘들 땐 혼자 견디지 않아도 돼요. 우리 학교 위클래스 061-320-7561(평일 09시~15시), 자살예방상담전화 109(24시간), 청소년상담 1388(24시간)에 언제든 이야기할 수 있어요.</p>
         </div>
       `);
       const ta = modalBody.querySelector('#mr-input');
@@ -14165,6 +14166,14 @@ function makeMeadowGeometries(THREE) {
             <button id="toggle-inspect" class="px-3.5 py-1.5 rounded-full text-xs font-bold ${inspectionMode ? 'bg-emerald-700 text-white' : 'bg-stone-200 text-stone-600'}">${inspectionMode ? '켜짐' : '꺼짐'}</button>
           </div>
           ` : ''}
+          ${(window.__netHiddenCount && window.__netHiddenCount()) ? `
+          <div class="flex items-center justify-between p-3 rounded-2xl bg-white border border-stone-200">
+            <div>
+              <p class="text-xs font-bold text-stone-800">숨긴 곰 ${window.__netHiddenCount()}명</p>
+              <p class="text-[11px] text-stone-500">내 화면에서만 숨겨져 있어요</p>
+            </div>
+            <button id="btn-unhide-peers" class="px-3.5 py-1.5 rounded-full text-xs font-bold bg-stone-200 text-stone-700">다시 보기</button>
+          </div>` : ''}
           <div class="flex items-center justify-between p-3 rounded-2xl bg-white border border-stone-200">
             <div>
               <p class="text-xs font-bold text-stone-800">공용 기기 모드 (쪽지·우체통 임시 유지)</p>
@@ -14220,6 +14229,10 @@ function makeMeadowGeometries(THREE) {
         document.getElementById('inspect-hud').classList.toggle('hidden', !inspectionMode);
         e.target.textContent = inspectionMode ? '켜짐' : '꺼짐';
         e.target.className = `px-3.5 py-1.5 rounded-full text-xs font-bold ${inspectionMode ? 'bg-emerald-700 text-white' : 'bg-stone-200 text-stone-600'}`;
+      });
+      modalBody.querySelector('#btn-unhide-peers')?.addEventListener('click', (e) => { // v103
+        if (window.__netUnhideAll) window.__netUnhideAll();
+        e.target.closest('div.flex')?.remove(); showToast('숨긴 곰이 다시 보여요.');
       });
       modalBody.querySelector('#toggle-shared').addEventListener('click', (e) => {
         sharedDeviceMode = !sharedDeviceMode;
@@ -14700,11 +14713,13 @@ function makeMeadowGeometries(THREE) {
     // =========================================================================
     (() => {
       const NET_URL = 'wss://simtong-room.qwer992090.workers.dev/ws';
-      const MAX_DRAW = 30, SEND_MS = 333, KEEP_MS = 30000, MAX_RETRY = 8;
+      const MAX_DRAW = (window.matchMedia && matchMedia('(pointer: coarse)').matches) ? 15 : 30, FAR = 35; // v104: 휴대폰은 가까운 15명, 35m 안쪽만
+      const SEND_MS = 333, KEEP_MS = 30000, MAX_RETRY = 8;
       let ws = null, myId = null, connected = false, started = false, retry = 0;
       let last = null, lastSend = 0, mySeat = null, pending = null;
       const MR_KEY = 'mindroom'; // v102: 마음 비움 방은 한 번에 한 명 (자리 하나처럼 다룸)
       const peers = new Map();   // id -> 다른 곰
+      const hiddenIds = new Set(); // v103: 내 화면에서 숨긴 곰 (상대에게 알리지 않음, 다시 접속하면 초기화)
       const taken = new Map();   // 자리 이름 -> id
       const seatKey = (x, z) => 'p' + Math.round(x * 10) + '_' + Math.round(z * 10);
       const inMR = (x, z) => x > MR.x0 && x < MR.x1 && z > MR.z0 && z < MR.z1;
@@ -14722,8 +14737,8 @@ function makeMeadowGeometries(THREE) {
         let pr = peers.get(i);
         if (!pr) {
           const holder = new THREE.Group(); holder.name = 'peer_' + i;
-          const model = buildUnisexAvatarModel(); holder.add(model); holder.visible = false; scene.add(holder);
-          pr = { holder, ud: model.userData, has: false, phase: Math.random() * 6, x: 0, z: 0, h: 0, y: 0, p: 'w', moving: false };
+          const model = buildUnisexAvatarModel(); mergeBear(model); holder.add(model); holder.visible = false; scene.add(holder);
+          pr = { id: i, holder, ud: model.userData, has: false, phase: Math.random() * 6, x: 0, z: 0, h: 0, y: 0, p: 'w', moving: false };
           peers.set(i, pr); updateCount();
         }
         if (typeof d.x === 'number' && typeof d.z === 'number') {
@@ -14731,6 +14746,44 @@ function makeMeadowGeometries(THREE) {
           if (!pr.has) { pr.holder.position.set(pr.x, pr.h, pr.z); pr.holder.rotation.y = pr.y; pr.has = true; }
         }
         if (d.k) taken.set(d.k, i);
+      }
+      // v104: 다른 곰은 같은 재료 조각끼리 합쳐 그리기 횟수 줄이기 (팔다리 움직임은 그대로)
+      function mergeBear(model) {
+        try {
+          const ud = model.userData, parts = [ud.rig, ud.leftLeg, ud.rightLeg, ud.leftArm, ud.rightArm].filter(Boolean);
+          if (parts.length < 5) return;
+          const pset = new Set(parts);
+          model.updateMatrixWorld(true);
+          parts.forEach((P) => {
+            const groups = new Map();
+            P.traverse((m) => {
+              if (!m.isMesh || m === P) return;
+              let a = m.parent; while (a && !pset.has(a)) a = a.parent;
+              if (a !== P || Array.isArray(m.material) || m.isSkinnedMesh || m.isInstancedMesh) return;
+              const key = m.material.uuid + (m.geometry.index ? 'i' : 'n') + Object.keys(m.geometry.attributes).sort().join(',');
+              if (!groups.has(key)) groups.set(key, []); groups.get(key).push(m);
+            });
+            const inv = new THREE.Matrix4().copy(P.matrixWorld).invert();
+            groups.forEach((list) => {
+              if (list.length < 2) return;
+              const names = Object.keys(list[0].geometry.attributes);
+              const geos = list.map((m) => { const g = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone(); g.applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, m.matrixWorld)); return g; });
+              const out = new THREE.BufferGeometry();
+              for (const n of names) {
+                const a0 = geos[0].attributes[n]; if (!a0 || geos.some((g) => !g.attributes[n] || g.attributes[n].itemSize !== a0.itemSize)) return;
+                let len = 0; geos.forEach((g) => { len += g.attributes[n].array.length; });
+                const arr = new Float32Array(len); let off = 0;
+                geos.forEach((g) => { arr.set(g.attributes[n].array, off); off += g.attributes[n].array.length; });
+                out.setAttribute(n, new THREE.BufferAttribute(arr, a0.itemSize, a0.normalized));
+              }
+              geos.forEach((g) => g.dispose());
+              const mm = new THREE.Mesh(out, list[0].material);
+              mm.castShadow = list.some((m) => m.castShadow); mm.receiveShadow = list[0].receiveShadow;
+              list.forEach((m) => m.parent && m.parent.remove(m));
+              P.add(mm);
+            });
+          });
+        } catch (e) { /* 합치기에 실패하면 그대로 그림 */ }
       }
       function removePeer(i) {
         const pr = peers.get(i); if (!pr) return;
@@ -14833,6 +14886,34 @@ function makeMeadowGeometries(THREE) {
         if (mySeat === MR_KEY) { taken.delete(MR_KEY); send({ t: 'unseat' }); mySeat = null; }
       };
 
+      // v103: 다른 곰을 누르면 '내 화면에서 숨기기'
+      window.__netPeerClick = (rc) => {
+        let best = null, bd = 1e9;
+        peers.forEach((pr) => {
+          if (!pr.holder.visible) return;
+          const h = rc.intersectObject(pr.holder, true);
+          if (h.length && h[0].distance < bd) { bd = h[0].distance; best = pr; }
+        });
+        if (!best) return false;
+        const id = best.id;
+        openModal('', '이 곰을 내 화면에서 숨길까요?', '상대방에게는 알려지지 않아요', `
+          <div class="space-y-3">
+            <p class="text-[13px] text-stone-700 leading-relaxed">숨기면 이 곰이 내 화면에서만 보이지 않아요. 불편하거나 신경 쓰일 때 써 주세요. 다시 보고 싶으면 설정에서 되돌릴 수 있어요.</p>
+            <div class="grid grid-cols-2 gap-2">
+              <button type="button" id="peer-hide-no" class="py-2.5 rounded-xl text-xs font-bold border border-stone-200 bg-white text-stone-700">취소</button>
+              <button type="button" id="peer-hide-yes" class="py-2.5 rounded-xl text-xs font-bold bg-emerald-700 text-white">숨기기</button>
+            </div>
+          </div>`);
+        modalBody.querySelector('#peer-hide-no').addEventListener('click', closeModalOnly);
+        modalBody.querySelector('#peer-hide-yes').addEventListener('click', () => {
+          hiddenIds.add(id); const pr = peers.get(id); if (pr) pr.holder.visible = false;
+          closeModalOnly(); showToast('내 화면에서 숨겼어요. 설정에서 다시 보이게 할 수 있어요.');
+        });
+        return true;
+      };
+      window.__netHiddenCount = () => { let n = 0; hiddenIds.forEach((i) => { if (peers.has(i)) n++; }); return n; };
+      window.__netUnhideAll = () => { hiddenIds.clear(); };
+
       // 매 프레임: 보내기 + 다른 곰 움직이기
       const tmp = [];
       window.__netTick = (dt) => {
@@ -14846,7 +14927,7 @@ function makeMeadowGeometries(THREE) {
         peers.forEach((pr) => { if (pr.has) { pr.d = Math.hypot(pr.x - me.x, pr.z - me.z); tmp.push(pr); } });
         tmp.sort((a, b) => a.d - b.d);
         tmp.forEach((pr, idx) => {
-          const hide = mindRoomActive || pr.p === 'i' || inMR(pr.x, pr.z) || idx >= MAX_DRAW;
+          const hide = mindRoomActive || pr.p === 'i' || inMR(pr.x, pr.z) || idx >= MAX_DRAW || pr.d > FAR || hiddenIds.has(pr.id);
           pr.holder.visible = !hide;
           const hp = pr.holder.position, dist = Math.hypot(pr.x - hp.x, pr.z - hp.z);
           if (dist > 6) hp.set(pr.x, pr.h, pr.z); // 지도 이동 등 순간이동
