@@ -423,6 +423,10 @@
     // =========================================================================
     const WORLD = { width: 85, depth: 65, halfW: 42.5, halfD: 32.5 };
     // v68: 캠퍼스 사각형(여유 1.5m) 밖으로 떨어진 거리
+    // v108: 정문 앞 보도 (정문 좌표: 중심 (-35, 24), 오른쪽 (0.633, 0.774), 바깥 (-0.774, 0.633))
+    function gateLocal(x, z) { const dx = x + 35, dz = z - 24; return [dx * 0.6334 + dz * 0.7738, -dx * 0.7738 + dz * 0.6334]; }
+    function inGatePave(x, z, m = 0.2) { const [a, b] = gateLocal(x, z);
+      return (b > -0.6 - m && b < 1.45 + m && Math.abs(a) < 4.3 + m) || (b >= 1.45 && b < 4.4 + m && Math.abs(a) < 3.7 + m) || (b >= 4.4 && b < 7.0 + m && Math.abs(a) < 2.0 + m); }
     function outerDist(x, z) { const dx = Math.max(Math.abs(x) - (WORLD.halfW + 1.5), 0), dz = Math.max(Math.abs(z) - (WORLD.halfD + 1.5), 0); return Math.hypot(dx, dz); }
     // v68: 바깥 언덕 높이 (m). 가장자리 3m는 평평 → 30m까지 서서히 오르고, 멀리 갈수록 굽이치는 언덕. 정문 바깥(남서쪽)은 낮게 열어 둠
     function outerH(x, z) { const d = outerDist(x, z); if (d <= 0) return 0;
@@ -8673,14 +8677,108 @@ void main(){ float S = 34.0, H = 18.0;
       lantern(-35.8, 0, -9.6); lantern(-23.3, 0, -9.6);
       bench(-20.1, -12.4, 0, 1.4);
 
-      // ===== 9) 정문 (첫 화면): 기둥 앞 둥근 화단, 기둥 등불, 왼쪽 벤치·디딤돌 =====
+      // ===== 9) 정문 (첫 화면) — v108 2단계: 보도·연석·받침돌·네모 화분·분리수거함·자전거·울타리·가로등 =====
       { const gl = Math.atan2(-(22.91 - 22.0), -36.81 - -37.55); // 정문 줄 방향
-        ovalBed(-37.18, 22.45, 0.75, 0.3, gl); ovalBed(-33.9, 26.48, 0.75, 0.3, gl);
         [[-36.91, 22.23], [-33.7, 26.15]].forEach(([x, z]) => { const ox = -0.77 * 0.16, oz = 0.63 * 0.16; // 바깥쪽(방문객 쪽)으로 조금
           const br = add(new THREE.Mesh(new RoundedBoxGeometry(0.06, 0.06, 0.22, 1, 0.015), M2.woodD)); br.position.set(x + ox * 0.5, 0.86, z + oz * 0.5); br.rotation.y = Math.atan2(-0.77, 0.63);
           lantern(x + ox, 0.62, z + oz); }); }
       bench(-38.6, 23.45, Math.atan2(0.7, 0.7), 1.35);
-      [[-38.45, 23.6], [-37.95, 23.45], [-37.55, 23.62], [-37.1, 23.55], [-37.25, 24.0]].forEach(([x, z]) => stepStone(x - 0.45, z + 0.37, 0.85));
+      (function gateStage2() {
+        const G = new THREE.Group(); G.position.set(-35, 0, 24); G.rotation.y = -0.885; G.name = 'gate_stage2_v108'; root.add(G);
+        const CO = 0.6334, SI = 0.7738; const wp = (a, b) => [-35 + a * CO - b * SI, 24 + a * SI + b * CO]; // 정문 좌표 → 세계 좌표
+        // --- 합치기 도우미: 위치·법선·색만 모아 한 덩어리로 (재질마다 그리기 1번)
+        const parts = { matte: [], metal: [] }; const mtx = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), col = new THREE.Color();
+        const put = (kind, geo, hex, x, y, z, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1) => {
+          const g = geo.index ? geo.toNonIndexed() : geo.clone(); q.setFromEuler(e.set(rx, ry, rz)); mtx.compose(new THREE.Vector3(x, y, z), q, new THREE.Vector3(sx, sy, sz)); g.applyMatrix4(mtx);
+          col.setHex(hex); const n = g.attributes.position.count, ca = new Float32Array(n * 3); for (let i = 0; i < n; i++) { ca[i * 3] = col.r; ca[i * 3 + 1] = col.g; ca[i * 3 + 2] = col.b; }
+          parts[kind].push({ p: g.attributes.position.array, n: g.attributes.normal.array, c: ca }); };
+        const bake = (kind, mat) => { const L = parts[kind]; let tot = 0; L.forEach((o) => { tot += o.p.length; });
+          const P = new Float32Array(tot), N = new Float32Array(tot), C = new Float32Array(tot); let off = 0;
+          L.forEach((o) => { P.set(o.p, off); N.set(o.n, off); C.set(o.c, off); off += o.p.length; });
+          const bg = new THREE.BufferGeometry(); bg.setAttribute('position', new THREE.BufferAttribute(P, 3)); bg.setAttribute('normal', new THREE.BufferAttribute(N, 3)); bg.setAttribute('color', new THREE.BufferAttribute(C, 3)); bg.computeBoundingSphere();
+          const m = new THREE.Mesh(bg, mat); m.castShadow = true; m.receiveShadow = true; m.name = 'gate_' + kind; G.add(m); return m; };
+        const BOX = new THREE.BoxGeometry(1, 1, 1), CYL = new THREE.CylinderGeometry(1, 1, 1, 10), CYL6 = new THREE.CylinderGeometry(1, 1, 1, 6);
+        const box = (k, hex, x, y, z, w, h, d, ry = 0) => put(k, BOX, hex, x, y, z, 0, ry, 0, w, h, d);
+        const rbox = (k, hex, x, y, z, w, h, d, r = 0.02, ry = 0) => put(k, new RoundedBoxGeometry(w, h, d, 1, r), hex, x, y, z, 0, ry, 0);
+        // 두 점 사이 원기둥 (정문 좌표, 높이 포함)
+        const tube = (k, hex, a, b, r, seg) => { const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b), d = B.clone().sub(A), L = d.length(), mid = A.clone().add(B).multiplyScalar(0.5);
+          const qq = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()); const g = (seg === 6 ? CYL6 : CYL).toNonIndexed();
+          mtx.compose(mid, qq, new THREE.Vector3(r, L, r)); g.applyMatrix4(mtx); col.setHex(hex); const n = g.attributes.position.count, ca = new Float32Array(n * 3); for (let i = 0; i < n; i++) { ca[i * 3] = col.r; ca[i * 3 + 1] = col.g; ca[i * 3 + 2] = col.b; }
+          parts[k].push({ p: g.attributes.position.array, n: g.attributes.normal.array, c: ca }); };
+
+        // ===== (1) 보도블록 바닥: 헤링본 무늬 (벽돌 0.24×0.12m, 한 판 0.96m 반복)
+        const paveTex = (() => { const S = 1024, NN = 8, u = S / NN, cv = document.createElement('canvas'); cv.width = cv.height = S; const x = cv.getContext('2d');
+          x.fillStyle = '#a99f91'; x.fillRect(0, 0, S, S);
+          const COLS = ['#d6cdbf', '#cbc1b2', '#ddd5c8', '#c4baaa', '#d1c7b8', '#c1b6a6', '#d9d0c1'];
+          const hsh = (a, b, t) => { let h = (a * 73856093) ^ (b * 19349663) ^ (t * 83492791); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) % COLS.length; };
+          const gp = 5;
+          const brk = (bx, by, w, h, t) => { const mx = ((bx % NN) + NN) % NN, my = ((by % NN) + NN) % NN, cc = COLS[hsh(mx, my, t)];
+            for (const ox of [-S, 0, S]) for (const oy of [-S, 0, S]) { const X = bx * u + ox, Y = by * u + oy; if (X > S || Y > S || X + w * u < 0 || Y + h * u < 0) continue;
+              x.fillStyle = cc; x.fillRect(X + gp / 2, Y + gp / 2, w * u - gp, h * u - gp);
+              x.fillStyle = 'rgba(255,255,255,0.13)'; x.fillRect(X + gp / 2, Y + gp / 2, w * u - gp, 4);
+              x.fillStyle = 'rgba(70,55,40,0.10)'; x.fillRect(X + gp / 2, Y + h * u - gp / 2 - 4, w * u - gp, 4); } };
+          for (let k = -14; k <= 14; k++) for (let m = -6; m <= 6; m++) { const bx = k + 2 * m, by = k - 2 * m; if (bx < -4 || bx > NN + 3 || by < -4 || by > NN + 3) continue; brk(bx, by, 2, 1, 0); brk(bx, by + 1, 1, 2, 1); }
+          let sd2 = 4242; const r2 = () => ((sd2 = (sd2 * 16807) % 2147483647) / 2147483647);
+          for (let i = 0; i < 9000; i++) { x.fillStyle = r2() < 0.5 ? 'rgba(60,50,40,0.05)' : 'rgba(255,255,255,0.06)'; x.fillRect(r2() * S, r2() * S, 2, 2); }
+          const t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; })();
+        { const rects = [[-4.3, -0.6, 4.3, 1.45], [-3.7, 1.45, 3.7, 4.4], [-2.0, 4.4, 2.0, 7.0]], P = [], UV = [], T = 0.96;
+          rects.forEach(([a0, b0, a1, b1]) => { const q4 = [[a0, b0], [a1, b1], [a1, b0], [a0, b0], [a0, b1], [a1, b1]]; q4.forEach(([a, b]) => { P.push(a, 0.022, b); UV.push(a / T, -b / T); }); });
+          const pg = new THREE.BufferGeometry(); pg.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); pg.setAttribute('uv', new THREE.Float32BufferAttribute(UV, 2)); pg.computeVertexNormals();
+          const pm = new THREE.Mesh(pg, new THREE.MeshStandardMaterial({ map: paveTex, roughness: 0.92, metalness: 0, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+          pm.receiveShadow = true; pm.castShadow = false; pm.name = 'gate_pave'; G.add(pm); }
+        // 연석 (밝은 회색 돌, 폭 0.14 높이 0.08)
+        const curb = (a0, b0, a1, b1) => { const L = Math.hypot(a1 - a0, b1 - b0); rbox('matte', 0xcfcac0, (a0 + a1) / 2, 0.045, (b0 + b1) / 2, L + 0.14, 0.09, 0.14, 0.02, -Math.atan2(b1 - b0, a1 - a0)); };
+        [[-3.0, -0.6, -4.3, -0.6], [-4.3, -0.6, -4.3, 1.45], [-4.3, 1.45, -3.7, 1.45], [-3.7, 1.45, -3.7, 4.4], [-3.7, 4.4, -2.0, 4.4], [-2.0, 4.4, -2.0, 7.0], [-2.0, 7.0, 2.0, 7.0]]
+          .forEach(([a0, b0, a1, b1]) => { curb(a0, b0, a1, b1); if (!(a0 === -2.0 && a1 === 2.0)) curb(-a0, b0, -a1, b1); });
+        // 기둥 아래 네모 받침돌
+        [-2.45, 2.45].forEach((px) => { rbox('matte', 0xbdb6aa, px, 0.05, 0, 1.36, 0.1, 1.2, 0.025); rbox('matte', 0xcac3b7, px, 0.115, 0, 1.24, 0.05, 1.08, 0.015); });
+
+        // ===== (2) 네모 테라코타 화분 (기둥 앞 양쪽 2개씩)
+        const FL = [0xf2a03d, 0xf6d25a, 0x8b6fd0, 0xfbf5ea, 0xf4a9c0, 0xf0864a, 0xb9a3dc];
+        const planter = (a, b, L = 0.62, D = 0.32) => { rbox('matte', 0xc9774f, a, 0.14, b, L, 0.28, D, 0.03); rbox('matte', 0xdb8c63, a, 0.29, b, L + 0.05, 0.035, D + 0.05, 0.012); box('matte', 0x5e4532, a, 0.285, b, L - 0.06, 0.02, D - 0.06);
+          put('matte', new THREE.SphereGeometry(1, 14, 6, 0, Math.PI * 2, 0, Math.PI / 2), 0x6fa548, a, 0.29, b, 0, 0, 0, L / 2 - 0.05, 0.08, D / 2 - 0.04);
+          for (let k = 0; k < 16; k++) { const la = a + (rnd() - 0.5) * (L - 0.12), lb = b + (rnd() - 0.5) * (D - 0.1); const [wx, wz] = wp(la, lb); bloom(wx, 0.36 + rnd() * 0.06, wz, FL); }
+          const [c0x, c0z] = wp(a - L / 2 + 0.12, b), [c1x, c1z] = wp(a + L / 2 - 0.12, b); cap(c0x, c0z, c1x, c1z, D / 2 + 0.05, 0.6); };
+        [-2.28, -2.94, 2.28, 2.94].forEach((a) => planter(a, 0.88));
+
+        // ===== (3) 분리수거함 2개 (초록·회색, 글자 없음) — 왼쪽 화분 옆
+        [[-3.62, 0x4f9a6a, 0x3f7f57], [-4.1, 0x9aa1a6, 0x7e858a]].forEach(([a, c1, c2]) => { rbox('matte', c1, a, 0.37, 0.86, 0.42, 0.74, 0.42, 0.03); rbox('matte', c2, a, 0.77, 0.86, 0.46, 0.07, 0.46, 0.02);
+          box('matte', 0x2f3a35, a, 0.6, 1.075, 0.2, 0.06, 0.012); const [wx, wz] = wp(a, 0.86); circ(wx, wz, 0.3, 0.9); });
+
+        // ===== (4) 자전거 2대 + 거치대 (울타리 바깥 풀밭, 생울타리 앞)
+        const bike = (a, b, yaw, frameHex) => { const cs = Math.cos(yaw), sn = Math.sin(yaw); const P = (fx, y, fz) => [a + fx * cs + fz * sn, y, b - fx * sn + fz * cs]; // fz: 앞뒤, fx: 옆
+          [-0.5, 0.5].forEach((fz) => { const [x, y, z] = P(0, 0.31, fz); put('matte', new THREE.TorusGeometry(0.28, 0.03, 6, 22), 0x2b2b2b, x, y, z, 0, yaw + Math.PI / 2, 0); put('metal', new THREE.TorusGeometry(0.235, 0.008, 4, 18), 0xb8bcc0, x, y, z, 0, yaw + Math.PI / 2, 0); tube('metal', 0xb8bcc0, P(-0.03, 0.31, fz), P(0.03, 0.31, fz), 0.03); });
+          const rear = P(0, 0.31, -0.5), front = P(0, 0.31, 0.5), crank = P(0, 0.3, -0.05), seatT = P(0, 0.78, -0.2), headT = P(0, 0.8, 0.36), headB = P(0, 0.64, 0.4);
+          [[rear, crank], [crank, seatT], [rear, seatT], [seatT, headT], [crank, headB], [headB, front], [headT, headB]].forEach(([p0, p1]) => tube('metal', frameHex, p0, p1, 0.022));
+          const hb = P(0, 0.98, 0.33); tube('metal', frameHex, headT, hb, 0.018); tube('metal', 0x333333, P(-0.24, 0.98, 0.33), P(0.24, 0.98, 0.33), 0.016);
+          const st = P(0, 0.9, -0.24); tube('metal', 0x8a8d90, seatT, st, 0.015); put('matte', new THREE.SphereGeometry(1, 10, 6), 0x3a3330, st[0], st[1] + 0.03, st[2], 0, yaw, 0, 0.09, 0.035, 0.14);
+          const bk = P(0, 0.86, 0.55); rbox('matte', 0xc49a62, bk[0], bk[1], bk[2], 0.3, 0.17, 0.24, 0.02, yaw); // 앞 바구니
+          const [w0x, w0z] = wp(...[rear[0], rear[2]]), [w1x, w1z] = wp(...[front[0], front[2]]); cap(w0x, w0z, w1x, w1z, 0.28, 1.1); };
+        bike(-5.55, 1.25, 0.28, 0x5f9e6e); bike(-4.85, 1.3, 0.22, 0x5b8fca);
+        [-5.85, -5.2, -4.55].forEach((a) => { put('metal', new THREE.TorusGeometry(0.26, 0.02, 6, 14, Math.PI), 0x6c7378, a, 0.0, 0.95, 0, Math.PI / 2, 0, 1, 1.6, 1); });
+        box('matte', 0x8f8f8a, -5.2, 0.015, 0.95, 1.7, 0.03, 0.12);
+
+        // ===== (5) 낮은 철제 울타리 (짙은 초록, 높이 0.62m) — 보도 왼쪽 가장자리를 따라
+        { const fx = -3.95, z0 = 1.75, z1 = 4.55, FH = 0.62, FC = 0x2f5a44;
+          for (let z = z0; z <= z1 + 1e-6; z += (z1 - z0) / 4) { box('metal', FC, fx, FH / 2, z, 0.05, FH, 0.05); put('metal', new THREE.SphereGeometry(0.035, 8, 6), FC, fx, FH + 0.02, z); }
+          [0.12, FH - 0.06].forEach((y) => box('metal', FC, fx, y, (z0 + z1) / 2, 0.03, 0.03, z1 - z0));
+          for (let z = z0 + 0.12; z < z1 - 0.06; z += 0.13) box('metal', FC, fx, 0.36, z, 0.016, 0.46, 0.016);
+          const [a0x, a0z] = wp(fx, z0), [a1x, a1z] = wp(fx, z1); cap(a0x, a0z, a1x, a1z, 0.12, 0.9); }
+
+        // ===== (6) 가로등 (짙은 초록 철제, 높이 약 2.7m) — 오른쪽 기둥 바깥
+        { const la = 3.95, lb = 1.05, LC = 0x2f5a44;
+          put('metal', CYL, LC, la, 0.16, lb, 0, 0, 0, 0.12, 0.32, 0.12); put('metal', CYL, LC, la, 0.36, lb, 0, 0, 0, 0.085, 0.1, 0.085);
+          put('metal', CYL, LC, la, 1.3, lb, 0, 0, 0, 0.045, 1.9, 0.045); put('metal', CYL, LC, la, 2.27, lb, 0, 0, 0, 0.07, 0.06, 0.07);
+          put('metal', CYL6, LC, la, 2.31, lb, 0, 0, 0, 0.13, 0.03, 0.13);
+          [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([u, v]) => box('metal', LC, la + u * 0.1, 2.48, lb + v * 0.1, 0.022, 0.34, 0.022));
+          put('metal', new THREE.ConeGeometry(0.2, 0.16, 6), LC, la, 2.72, lb); put('metal', new THREE.SphereGeometry(0.035, 8, 6), LC, la, 2.82, lb);
+          const gm = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.1, 0.3, 6), MAT.lanternGlow); gm.position.set(la, 2.48, lb); gm.castShadow = false; G.add(gm);
+          const [wx, wz] = wp(la, lb); circ(wx, wz, 0.18, 3.0); }
+
+        bake('matte', new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.86, metalness: 0 }));
+        bake('metal', new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.45, metalness: 0.2 }));
+        window.__gate2 = { G };
+      })();
 
       // --- 꽃·돌 한꺼번에 그리기
       { const n = flowerSpots.length, pi = new THREE.InstancedMesh(petalGeo, petalMat, n), ci = new THREE.InstancedMesh(coreGeo, coreMat, n), li = new THREE.InstancedMesh(leafGeo, leafMat, n), d = new THREE.Object3D(), c = new THREE.Color();
@@ -11849,6 +11947,7 @@ function makeMeadowGeometries(THREE) {
             if (j < nG) { if (grass.length < 1500) grass.push([x, z]); } else if (flowers.length < 360) flowers.push([x, z]);
           }
         }
+        { const keep = (a) => a.filter(([x, z]) => !inGatePave(x, z, 0.35)); const g2 = keep(grass), f2 = keep(flowers); grass.length = 0; grass.push(...g2); flowers.length = 0; flowers.push(...f2); } // v108
         const dummy = new THREE.Object3D(), c = new THREE.Color();
         const gMat = new THREE.MeshStandardMaterial({ color: 0xfdf9f0, roughness: 0.92, metalness: 0 });
         const gMesh = new THREE.InstancedMesh(G.grassTuft, gMat, grass.length); gMesh.name = 'meadow_grass';
