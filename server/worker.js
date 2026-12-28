@@ -150,13 +150,26 @@ async function serveStatic(request, ctx) {
   const cache = caches.default, key = new Request(url.origin + path);
   if (!range) { const hit = await cache.match(key); if (hit) return hit; }
   const rh = { "User-Agent": "simtong-campus-worker" }; if (range) rh.Range = range;
-  const r = await fetch(RAW + encodeURI(path), { headers: rh, cf: { cacheTtl: ext === "html" ? 60 : 3600, cacheEverything: true } });
-  if (r.status !== 200 && r.status !== 206) return new Response("not found (" + r.status + ")", { status: 404 });
+  const ttl = ext === "html" ? 60 : 3600; // 잘 받은 파일만 기억하고, '없음'이나 오류는 기억하지 않음
+  const staleKey = new Request(url.origin + "/__stale" + path); // 12/28: 잘 받은 파일을 7일 보관 (GitHub이 거절할 때 대신 보냄)
+  let r = null;
+  for (let i = 0; i < 3; i++) { // 12/28: 여러 파일을 한꺼번에 받을 때 GitHub이 가끔 거절함 → 조금 기다렸다 다시
+    if (i) await new Promise((ok) => setTimeout(ok, i * 400));
+    r = await fetch(RAW + encodeURI(path) + (i ? "?r=" + Date.now() : ""), { headers: rh, cf: i ? { cacheTtl: 0 } : { cacheEverything: true, cacheTtlByStatus: { "200-299": ttl, "300-599": 0 } } });
+    if (r.status === 200 || r.status === 206) break;
+  }
+  if (r.status !== 200 && r.status !== 206) {
+    if (!range) { const old = await cache.match(staleKey); if (old) return new Response(old.body, { status: 200, headers: old.headers }); }
+    return new Response("not found (" + r.status + ")", { status: 404, headers: { "cache-control": "no-store" } });
+  }
   const h = new Headers({ "content-type": type, "accept-ranges": "bytes", "x-content-type-options": "nosniff",
     "cache-control": ext === "html" ? "public, max-age=60" : "public, max-age=3600" });
   for (const k of ["content-length", "content-range"]) { const v = r.headers.get(k); if (v) h.set(k, v); }
   const res = new Response(request.method === "HEAD" ? null : r.body, { status: r.status, headers: h });
-  if (!range && r.status === 200 && request.method === "GET") ctx.waitUntil(cache.put(key, res.clone()));
+  if (!range && r.status === 200 && request.method === "GET") {
+    const keep = res.clone(), sh = new Headers(h); sh.set("cache-control", "public, max-age=604800");
+    ctx.waitUntil(Promise.all([cache.put(key, res.clone()), keep.arrayBuffer().then((b) => cache.put(staleKey, new Response(b, { headers: sh })))]));
+  }
   return res;
 }
 
