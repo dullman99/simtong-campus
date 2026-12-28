@@ -68,7 +68,7 @@ export class Room extends DurableObject {
   }
 
   async webSocketMessage(ws, message) {
-    if (typeof message !== "string" || message.length > MAX_MSG) return;
+    if (typeof message !== "string" || message.length > MAX_MSG || new TextEncoder().encode(message).byteLength > MAX_MSG) return; // 12/28: 바이트로 검사
     // 너무 자주 보내면 버림
     const now = Date.now();
     let r = this.rate.get(ws);
@@ -162,7 +162,7 @@ async function serveStatic(request, ctx) {
     if (!range) { const old = await cache.match(staleKey); if (old) return new Response(old.body, { status: 200, headers: old.headers }); }
     return new Response("not found (" + r.status + ")", { status: 404, headers: { "cache-control": "no-store" } });
   }
-  const h = new Headers({ "content-type": type, "accept-ranges": "bytes", "x-content-type-options": "nosniff",
+  const h = new Headers({ "content-type": type, "accept-ranges": "bytes", "x-content-type-options": "nosniff", "referrer-policy": "no-referrer", "permissions-policy": "camera=(), microphone=(), geolocation=()",
     "cache-control": ext === "html" ? "public, max-age=60" : "public, max-age=3600" });
   for (const k of ["content-length", "content-range"]) { const v = r.headers.get(k); if (v) h.set(k, v); }
   const res = new Response(request.method === "HEAD" ? null : r.body, { status: r.status, headers: h });
