@@ -249,6 +249,7 @@
   </header>
 
   <!-- Centered Compact Zone & Performance Badge -->
+  <style>#hud-center{transition:opacity .7s ease}#hud-center.hud-fade{opacity:0}</style>
   <div id="hud-center" class="fixed top-14 left-1/2 -translate-x-1/2 z-20 flex flex-col items-center pointer-events-none">
     <div id="perf-pill" class="perf-pill rounded-full px-3.5 py-1 text-[11px] font-medium tracking-wide tabular-nums flex items-center gap-2 whitespace-nowrap">
       <span id="zone-badge" class="font-semibold text-emerald-100">Wee클래스</span>
@@ -12294,6 +12295,8 @@ function makeMeadowGeometries(THREE) {
     inspectionGroup.visible = false;
     scene.add(inspectionGroup);
     let inspectionMode = false;
+    window.__flashZone = () => { const hc = document.getElementById('hud-center'); if (!hc) return; hc.classList.remove('hud-fade'); clearTimeout(window.__zoneFadeT); window.__zoneFadeT = setTimeout(() => { if (!inspectionMode) hc.classList.add('hud-fade'); }, 3500); }; // v110
+    { const gb = document.getElementById('gate-button'); if (gb) gb.addEventListener('click', () => setTimeout(window.__flashZone, 600)); }
 
     function extractDynamicColliders(slotKey) {
       const holder = slotHolders[slotKey];
@@ -14763,7 +14766,7 @@ function makeMeadowGeometries(THREE) {
       currentIndoorId = indoor ? indoor.id : null; // 12/7 Claude 5단계
       if (zone && zone.id !== currentZoneId) {
         currentZoneId = zone.id;
-        document.getElementById('zone-badge').textContent = zone.short;
+        document.getElementById('zone-badge').textContent = zone.short; window.__flashZone(); // v110
       }
       if (inspectionMode) {
         document.getElementById('inspect-coords').textContent =
