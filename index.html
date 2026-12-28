@@ -806,8 +806,45 @@ void main(){ float S = 34.0, H = 18.0;
       return tex;
     }
 
+    function createCloudSky() { // v107s: 파란 하늘 + 뭉게구름 (구 둘레 2048 = 360°, 높이 1024 = 180°)
+      const W = 2048, H = 1024, c = document.createElement('canvas'); c.width = W; c.height = H;
+      const ctx = c.getContext('2d');
+      const g = ctx.createLinearGradient(0, 0, 0, H);
+      g.addColorStop(0.0, '#2f7fd0'); g.addColorStop(0.25, '#4f9ee0'); g.addColorStop(0.42, '#8fc6ef');
+      g.addColorStop(0.5, '#d9edfb'); g.addColorStop(1.0, '#eef6fc');
+      ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+      let seed = 11; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+      // v107s2: 아랫면이 평평하고 위로 부풀어 오른 뭉게구름. 가로가 2배 늘어나 보이므로 세로를 0.5배로 그림
+      const cloud = (cx, base, wid, hgt) => {
+        const lay = document.createElement('canvas'); lay.width = Math.ceil(wid * 1.4); lay.height = Math.ceil(hgt * 1.6);
+        const lc = lay.getContext('2d'), ox = lay.width / 2, oy = lay.height * 0.82;
+        const puffs = [];
+        const n = 18 + Math.floor(rnd() * 10);
+        for (let k = 0; k < n; k++) {
+          const t = (k + rnd() * 0.6) / n, x = ox + (t - 0.5) * wid * (0.85 + rnd() * 0.2);
+          const hump = Math.sin(t * Math.PI) * (0.55 + rnd() * 0.45);
+          const r = wid * (0.07 + 0.11 * hump + rnd() * 0.04);
+          puffs.push([x, oy - r * 0.55 - hump * hgt * 0.45 * rnd(), r]);
+        }
+        lc.save(); lc.beginPath(); lc.rect(0, 0, lay.width, oy + 2); lc.clip(); // 아랫면 평평하게
+        lc.filter = 'blur(2px)';
+        for (const [x, y, r] of puffs) { lc.fillStyle = '#c9d8ea'; lc.beginPath(); lc.ellipse(x, y + r * 0.10, r, r * 0.52, 0, 0, Math.PI * 2); lc.fill(); }
+        for (const [x, y, r] of puffs) {
+          const gr = lc.createRadialGradient(x - r * 0.25, y - r * 0.30, r * 0.05, x, y, r);
+          gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.6, 'rgba(250,252,255,0.96)'); gr.addColorStop(1, 'rgba(226,235,246,0)');
+          lc.fillStyle = gr; lc.beginPath(); lc.ellipse(x, y - r * 0.06, r * 0.92, r * 0.48, 0, 0, Math.PI * 2); lc.fill();
+        }
+        lc.restore();
+        const bg = lc.createLinearGradient(0, oy - hgt * 0.35, 0, oy); bg.addColorStop(0, 'rgba(190,206,228,0)'); bg.addColorStop(1, 'rgba(176,196,222,0.55)');
+        lc.globalCompositeOperation = 'source-atop'; lc.fillStyle = bg; lc.fillRect(0, 0, lay.width, lay.height);
+        for (const dx of [0, -W, W]) ctx.drawImage(lay, cx - ox + dx, base - oy);
+      };
+      for (let k = 0; k < 13; k++) cloud(rnd() * W, H * (0.36 + rnd() * 0.11), 170 + rnd() * 240, 70 + rnd() * 70);
+      const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+      return tex;
+    }
     const SKY_TEXTURES = {
-      morning: createSkyTexture('#9cd0e6', '#d6f0f2', '#f7f9ef'),
+      morning: createCloudSky(), // v107s: 그림 같은 뭉게구름
       sunset:  createSkyTexture('#7784b0', '#ebb19b', '#fce5c2'),
       night:   createSkyTexture('#17243d', '#283f62', '#3a5376'),
     };
@@ -880,9 +917,9 @@ void main(){ float S = 34.0, H = 18.0;
     let crispOn = true; try { crispOn = localStorage.getItem(CRISP_KEY) !== '0'; } catch {} // v82: 기본 켜짐 (끈 기기만 꺼짐)
     let crispComposer = null, crispBloom = null;
     const gradePass = new ShaderPass({
-      uniforms: { tDiffuse: { value: null }, res: { value: new THREE.Vector2(1, 1) }, sharp: { value: 0.6 }, contrast: { value: 1.10 }, sat: { value: 1.18 } },
+      uniforms: { tDiffuse: { value: null }, res: { value: new THREE.Vector2(1, 1) }, sharp: { value: 0.6 }, contrast: { value: 1.10 }, sat: { value: 1.20 }, wb: { value: new THREE.Vector3(0.975, 1.0, 1.04) } }, // v107s: 흰색 맞추기
       vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-      fragmentShader: `uniform sampler2D tDiffuse; uniform vec2 res; uniform float sharp, contrast, sat; varying vec2 vUv;
+      fragmentShader: `uniform sampler2D tDiffuse; uniform vec2 res; uniform float sharp, contrast, sat; uniform vec3 wb; varying vec2 vUv;
         void main(){
           vec2 px = 1.0 / res;
           vec3 c = texture2D(tDiffuse, vUv).rgb;
@@ -890,6 +927,7 @@ void main(){ float S = 34.0, H = 18.0;
           vec3 d = texture2D(tDiffuse, vUv + vec2(0.0, px.y)).rgb, e = texture2D(tDiffuse, vUv - vec2(0.0, px.y)).rgb;
           vec3 mn = min(c, min(min(a, b), min(d, e))), mx = max(c, max(max(a, b), max(d, e)));
           vec3 s = clamp(c + (c * 4.0 - (a + b + d + e)) * 0.25 * sharp, mn, mx); // 또렷하게 (주변 밝기 범위 안에서만 → 하얀 테두리 안 생김)
+          s *= wb; s = s * 0.97 + 0.03; // v107s: 중립색 + 조금 밝게
           s = (s - 0.5) * contrast + 0.5;
           float l = dot(s, vec3(0.2126, 0.7152, 0.0722));
           s = mix(vec3(l), s, sat);
@@ -984,11 +1022,11 @@ void main(){ float S = 34.0, H = 18.0;
     const MOODS = {
       morning: {
         name: '아침 햇살',
-        sky: new THREE.Color(0xdcf1e9), fog: new THREE.Color(0xdef2ea), fogDensity: 0.0054,
+        sky: new THREE.Color(0xdcecf7), fog: new THREE.Color(0xe2edf6), fogDensity: 0.0042, // v107s
         // 12/11 v44 2단계: 하늘빛 1.25→0.82, 햇빛 0.85→1.8(금빛), 해 높이 약 47°→34° (이전 0xf7fcff·0xebe0c8·0xfff4df·(-22,38,28)·1.06)
-        hemiSky: new THREE.Color(0xe3eef5), hemiGround: new THREE.Color(0xb0a27a), hemiInt: 0.82,
-        sunColor: new THREE.Color(0xffe2b2), sunInt: 1.8, sunPos: new THREE.Vector3(-22, 24, 28),
-        lanternEmissiveInt: 0.65, indoorGlow: 1.35, exposure: 1.12,
+        hemiSky: new THREE.Color(0xd2e4f8), hemiGround: new THREE.Color(0xb4aa8e), hemiInt: 0.95, // v107s
+        sunColor: new THREE.Color(0xfff0da), sunInt: 1.7, sunPos: new THREE.Vector3(-22, 30, 28),
+        lanternEmissiveInt: 0.65, indoorGlow: 1.35, exposure: 1.16,
       },
       sunset: {
         name: '따뜻한 노을',
@@ -16632,7 +16670,11 @@ gdNear = 1.0 - smoothstep(18.0, 55.0, length(vViewPosition));
   vec3 cP = mix(texture2D(uGdPc, up).rgb, texture2D(uGdPc, rp).rgb, 0.3) * 2.0;
   vec3 cG = mix(texture2D(uGdGc, ug).rgb, texture2D(uGdGc, rg).rgb, 0.3) * 2.0;
   vec3 cD = mix(cP, cG, gdGrass);
-  diffuseColor.rgb *= mix(vec3(1.0), cD, 0.35 + 0.65 * gdNear); }`)
+  diffuseColor.rgb *= mix(vec3(1.0), cD, 0.35 + 0.65 * gdNear); }
+{ float gl = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722)); // v107s
+  vec3 gB = mix(vec3(gl), diffuseColor.rgb, 0.94) * vec3(0.90, 1.0, 0.98);
+  vec3 pB = mix(diffuseColor.rgb, vec3(gl), 0.18) * vec3(1.08, 1.07, 1.06);
+  diffuseColor.rgb = mix(pB, gB, gdGrass); }`)
         .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
 { vec2 np = texture2D(uGdPn, vSdW.xz * 0.5).rg * 2.0 - 1.0, ng = texture2D(uGdGn, vSdW.xz * 0.625).rg * 2.0 - 1.0;
   vec2 nd = mix(np * 1.0, ng * 0.8, gdGrass) * gdNear;
