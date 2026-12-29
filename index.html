@@ -209,6 +209,7 @@
       <section class="gate-help gate-glass-light" aria-labelledby="gate-help-heading">
         <h2 id="gate-help-heading" class="gate-h2">도움 안내</h2>
         <p><span class="gate-nw">우리 학교 위클래스 <b>061-320-7561</b></span> <span class="gate-nw">(평일 09시~15시)</span></p>
+        <p><span class="gate-nw">위클래스 티처콜 <b>0508-4943-3552</b></span> <span class="gate-nw">(24시간)</span></p>
         <p><span class="gate-nw">자살예방상담전화 <b>109</b></span> · <span class="gate-nw">청소년상담 <b>1388</b></span></p>
       </section>
       <button id="btn-enter-world" type="button" hidden>입장</button>
@@ -242,7 +243,7 @@
         <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg><span class="hidden sm:inline">설정</span>
       </button>
       <div class="w-px h-4 bg-white/20"></div>
-      <button id="btn-help" class="calm-pill-btn rounded-full px-2.5 sm:px-3.5 py-1.5 text-xs sm:text-[13px] font-medium flex items-center gap-1" title="쉬운 이용 안내">
+      <button id="btn-help" class="calm-pill-btn rounded-full px-2.5 sm:px-3.5 py-1.5 text-xs sm:text-[13px] font-medium flex items-center gap-1" title="상담이 필요할 때" aria-label="상담이 필요할 때">
         <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.4a2.5 2.5 0 0 1 4.8.9c0 1.6-2.4 2.1-2.4 3.6"/><path d="M12 17.2h.01"/></svg><span class="hidden sm:inline">도움</span>
       </button>
     </div>
@@ -793,7 +794,7 @@ void main(){ float S = 34.0, H = 18.0;
       d.innerHTML = '<div style="max-width:360px;background:#fffdf8;border:1px solid #e3d9c6;border-radius:20px;padding:22px 20px;line-height:1.65;font-size:14px;text-align:center">'
         + '<p style="font-size:16px;font-weight:700;margin:0 0 8px">이 기기에서는 3D 화면을 열 수 없어요</p>'
         + '<p style="margin:0 0 12px">크롬·사파리·엣지 최신 버전이나 다른 기기로 다시 열어 주세요. 브라우저 설정에서 하드웨어 가속을 켜면 열리기도 해요.</p>'
-        + '<p style="margin:0;font-size:13px;color:#6b6258">도움이 필요할 때<br>우리 학교 위클래스 <b>061-320-7561</b> (평일 09시~15시)<br>자살예방상담전화 <b>109</b> · 청소년상담 <b>1388</b> (24시간)</p></div>';
+        + '<p style="margin:0;font-size:13px;color:#6b6258">도움이 필요할 때<br>우리 학교 위클래스 <b>061-320-7561</b> (평일 09시~15시)<br>위클래스 티처콜 <b>0508-4943-3552</b> (24시간)<br>자살예방상담전화 <b>109</b> · 청소년상담 <b>1388</b> (24시간)</p></div>';
       document.body.appendChild(d);
     }
     let renderer;
@@ -13225,8 +13226,8 @@ function makeMeadowGeometries(THREE) {
         <div class="space-y-4">
           <div class="rounded-2xl bg-emerald-50/85 border border-emerald-200/70 p-4 text-xs sm:text-[13px] text-stone-700 leading-relaxed space-y-2.5">
             <p>마음이 많이 힘들었나 봐요. 혼자 견디지 않아도 괜찮아요.</p>
-            <p><b>우리 학교 위클래스 061-320-7561 (평일 09시~15시)</b>로 연락할 수 있어요.</p>
-            <p>그 밖의 시간이나 언제든 <b>자살예방상담전화 109(24시간)</b>, <b>청소년상담 1388(24시간)</b>이 이야기를 들어 줘요.</p>
+            <p><b>우리 학교 위클래스 061-320-7561 (평일 09시~15시)</b>, <b>위클래스 티처콜 0508-4943-3552 (24시간)</b>으로 연락할 수 있어요.</p>
+            <p>언제든 <b>자살예방상담전화 109(24시간)</b>, <b>청소년상담 1388(24시간)</b>도 이야기를 들어 줘요.</p>
           </div>
           <button id="crisis-close-btn" class="w-full py-2.5 rounded-xl bg-stone-200 hover:bg-stone-300 text-stone-700 text-xs font-bold transition">닫기</button>
         </div>
@@ -13830,7 +13831,7 @@ function makeMeadowGeometries(THREE) {
           </div>
           <textarea id="mr-input" rows="5" maxlength="400" placeholder="누구에게도 하지 못한 말, 속상했던 일, 그냥 하고 싶은 말..." class="w-full rounded-2xl border border-stone-200 bg-white px-3 py-2.5 text-[13px] text-stone-800 leading-relaxed focus:outline-none focus:ring-2 focus:ring-emerald-600/40"></textarea>
           <button type="button" id="mr-release" class="w-full py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold transition">흘려보내기</button>
-          <p class="text-[11px] text-stone-500 leading-relaxed">많이 힘들 땐 혼자 견디지 않아도 돼요. 우리 학교 위클래스 061-320-7561(평일 09시~15시), 자살예방상담전화 109(24시간), 청소년상담 1388(24시간)에 언제든 이야기할 수 있어요.</p>
+          <p class="text-[11px] text-stone-500 leading-relaxed">많이 힘들 땐 혼자 견디지 않아도 돼요. 우리 학교 위클래스 061-320-7561(평일 09시~15시)·티처콜 0508-4943-3552(24시간), 자살예방상담전화 109(24시간), 청소년상담 1388(24시간)에 언제든 이야기할 수 있어요.</p>
         </div>
       `);
       const ta = modalBody.querySelector('#mr-input');
@@ -14515,23 +14516,22 @@ function makeMeadowGeometries(THREE) {
     });
 
     document.getElementById('btn-help').addEventListener('click', () => {
-      openModal('', '쉬운 이용 안내', '누구나 편하게 걸어 다니며 체험할 수 있어요', `
-        <div class="space-y-3 text-xs leading-relaxed">
-          <div class="p-3 rounded-2xl bg-emerald-50/70 border border-emerald-200/60 space-y-1">
-            <p class="font-bold text-emerald-900">이동 및 둘러보기</p>
-            <p>• <b>PC:</b> 키보드 <b>W, A, S, D</b> 또는 <b>방향키</b>로 걷고, 마우스로 바닥을 클릭해도 걸어가요. 마우스 왼쪽 버튼을 누른 채 끌면 위아래·좌우로 둘러볼 수 있고, 마우스 휠로 확대·축소할 수 있어요.</p>
-            <p>• <b>모바일:</b> 왼쪽 아래 동그란 조이스틱으로 걷고, 화면을 밀어 위아래·좌우로 둘러보고, 두 손가락을 오므리거나 벌려 확대·축소해 보세요.</p>
+      openModal('', '상담이 필요할 때', '혼자 견디지 않아도 괜찮아요', `
+        <div class="space-y-3 text-[13px] leading-relaxed"><!-- v111: 물음표 = 상담 연락처만 -->
+          <div class="p-3.5 rounded-2xl bg-rose-50/70 border border-rose-200/60 space-y-1.5">
+            <p class="font-bold text-rose-900">1. 우리 학교 위클래스 상담</p>
+            <p>평일 09시~15시 <a href="tel:0613207561" class="font-bold text-stone-900 underline decoration-rose-300 underline-offset-2">061-320-7561</a></p>
+            <p>티처콜 (24시간) <a href="tel:050849433552" class="font-bold text-stone-900 underline decoration-rose-300 underline-offset-2">0508-4943-3552</a></p>
           </div>
-          <div class="p-3 rounded-2xl bg-amber-50/70 border border-amber-200/60 space-y-1">
-            <p class="font-bold text-amber-900">건물 안으로 들어가기</p>
-            <p><b>Wee클래스 상담실</b>과 <b>마음도서관</b>은 문이 열려 있어요. 그대로 걸어 들어가면 화면 아래에 앉기·마음 우체통·도서 보기 버튼이 나타나요.</p>
+          <div class="p-3.5 rounded-2xl bg-rose-50/70 border border-rose-200/60 space-y-1.5">
+            <p class="font-bold text-rose-900">2. 자살예방상담전화</p>
+            <p>24시간 <a href="tel:109" class="font-bold text-stone-900 underline decoration-rose-300 underline-offset-2">109</a></p>
           </div>
-          <div class="p-3 rounded-2xl bg-rose-50/70 border border-rose-200/60 space-y-1"><!-- v106: 도움말에도 위기 안내 -->
-            <p class="font-bold text-rose-900">도움이 필요할 때</p>
-            <p>많이 힘들 땐 혼자 견디지 않아도 돼요.</p>
-            <p>우리 학교 위클래스 <b>061-320-7561</b> (평일 09시~15시)</p>
-            <p>자살예방상담전화 <b>109</b> · 청소년상담 <b>1388</b> (24시간)</p>
+          <div class="p-3.5 rounded-2xl bg-rose-50/70 border border-rose-200/60 space-y-1.5">
+            <p class="font-bold text-rose-900">3. 청소년상담</p>
+            <p>24시간 <a href="tel:1388" class="font-bold text-stone-900 underline decoration-rose-300 underline-offset-2">1388</a></p>
           </div>
+          <p class="text-[11px] text-stone-500">휴대폰에서는 번호를 누르면 바로 전화를 걸 수 있어요.</p>
           ${DEV_MODE ? `
           <div class="p-3 rounded-2xl bg-sky-50/70 border border-sky-200/60 space-y-1">
             <p class="font-bold text-sky-900">내 3D 모델(.glb) 넣기</p>
