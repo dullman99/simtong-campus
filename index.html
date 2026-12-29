@@ -8922,7 +8922,7 @@ void main(){ float S = 34.0, H = 18.0;
       const shadeMat = MS(0xfbf1dc, 0.6, { emissive: 0xffe2a8, emissiveIntensity: 0.55, side: THREE.DoubleSide }), metalMat = MS(0x8a6a4a, 0.5, { metalness: 0.2 });
       const rug = (x, y, z, r) => { const m = add(new THREE.Mesh(new THREE.CircleGeometry(r, 48), rugMat), false); m.rotation.x = -Math.PI / 2; m.position.set(x, y + 0.014, z); };
       const cushion = (x, y, z, r, col, rotY = 0) => { const g = new THREE.Group(); g.position.set(x, y, z); g.rotation.y = rotY; root.add(g);
-        const body = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 12), MS(col, 0.95)); body.scale.set(r * 1.08, 0.16, r * 1.08); body.position.y = 0.14; /* v81: 도톰하게 */ body.castShadow = true; g.add(body);
+        const R = r * 1.08, prof = [[0, 0.004], [R - 0.08, 0.004], [R - 0.03, 0.02], [R - 0.004, 0.075], [R, 0.12], [R - 0.012, 0.18], [R - 0.06, 0.245], [R * 0.6, 0.285], [R * 0.25, 0.298], [0, 0.3]].map(([a, b]) => new THREE.Vector2(a, b)); const body = new THREE.Mesh(new THREE.LatheGeometry(prof, 32), MS(col, 0.95)); body.castShadow = true; g.add(body); /* v112: 바닥 평평한 방석 (떠 보임 해결) */
         const tuft = new THREE.Mesh(new THREE.SphereGeometry(0.035, 10, 8), MS(new THREE.Color(col).multiplyScalar(0.82), 0.95)); tuft.scale.y = 0.5; tuft.position.y = 0.293; g.add(tuft); };
       const basket = (x, y, z, r, h, towels) => { const g = new THREE.Group(); g.position.set(x, y, z); root.add(g);
         const b = new THREE.Mesh(new THREE.CylinderGeometry(r, r * 0.85, h, 28, 1, true), basketMat); b.position.y = h / 2; b.castShadow = true; g.add(b);
